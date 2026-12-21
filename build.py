@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""모닝 랩 빌드 스크립트.
+"""사이언스 모닝 빌드 스크립트.
 
 issues/YYYY/MM/YYYY-MM-DD.md 를 읽어 docs/ 에 정적 웹사이트를 만든다.
 
@@ -27,8 +27,8 @@ ISSUES_DIR = ROOT / "issues"
 OUT = ROOT / "docs"
 ASSETS_SRC = ROOT / "site"
 
-MAG_NAME = "모닝 랩"
-MAG_NAME_EN = "MORNING LAB"
+MAG_NAME = "사이언스 모닝"
+MAG_NAME_EN = "SCIENCE MORNING"
 TAGLINE = "매일 아침 여섯 시, 과학과 기술을 한 권으로"
 
 SECTIONS = [

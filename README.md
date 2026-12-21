@@ -1,9 +1,9 @@
-# 모닝 랩 (Morning Lab)
+# 사이언스 모닝 (Science Morning)
 
 매일 아침 6시(한국 시간)에 나오는 과학·기술 잡지. AI 활용, 소프트웨어 공학, 임베디드와 스토리지 펌웨어,
 우주와 물리, 집과 기술(패시브하우스·홈 IoT), F1, 게임을 한 권으로 엮는다.
 
-- 웹: https://angmuni.github.io/morning-lab/ (GitHub Pages, `main` 브랜치의 `docs/` 폴더)
+- 웹: https://angmuni.github.io/science-morning/ (GitHub Pages, `main` 브랜치의 `docs/` 폴더)
 - 만드는 기준: [EDITORIAL_GUIDE.md](EDITORIAL_GUIDE.md) — 구성, 문체, 사실 확인, 파일 형식, 만드는 순서
 - 매일 자동으로 만드는 절차: [ROUTINE.md](ROUTINE.md)
 

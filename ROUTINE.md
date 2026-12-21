@@ -5,7 +5,7 @@
 
 ## 준비
 
-- 저장소: `angmuni/morning-lab` (push 권한 필요)
+- 저장소: `angmuni/science-morning` (push 권한 필요)
 - 패키지: `python3 -m pip install markdown`
 - 오늘 날짜(DATE)는 한국 시간 기준 `YYYY-MM-DD`. 호수는 `issues/` 의 마지막 호 번호 + 1.
 
@@ -20,7 +20,7 @@
 5. 묶기: `python3 tools/assemble.py DATE 호수 "표지 제목" "표지 한 줄" drafts/DATE/editor.md`
 6. 점검: `python3 build.py --check` 가 0건이 될 때까지 고친다. 그다음 `python3 build.py`.
 7. 브랜치 `issue/DATE` 에 `issues/`, `docs/` 를 커밋하고 push 한다. `drafts/` 는 커밋하지 않는다.
-8. `main` 으로 가는 PR을 연다. 제목: `모닝 랩 DATE · 표지 제목`. 본문: 차례(섹션별 기사 제목)와 총 분량, 확인하지 못한 사실 목록.
+8. `main` 으로 가는 PR을 연다. 제목: `사이언스 모닝 DATE · 표지 제목`. 본문: 차례(섹션별 기사 제목)와 총 분량, 확인하지 못한 사실 목록.
 9. 보고: PR 주소와 표지 제목, 확인하지 못한 것을 한두 줄로 알린다. PR 병합은 사람이 한다.
 
 ## 하지 않는 것

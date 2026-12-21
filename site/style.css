@@ -20,7 +20,7 @@ a{color:inherit}
 .wrap{max-width:720px;margin:0 auto;padding:0 20px 60px}
 .mast{display:flex;align-items:flex-end;justify-content:space-between;padding:28px 0 14px;border-bottom:3px double var(--ink);gap:12px}
 .mast-name{text-decoration:none;display:flex;flex-direction:column;line-height:1.05}
-.mast-name .ko{font-family:var(--serif);font-weight:700;font-size:44px;letter-spacing:-1px}
+.mast-name .ko{font-family:var(--serif);font-weight:700;font-size:40px;letter-spacing:-1px}
 .mast-name .en{font-size:12px;letter-spacing:6px;color:var(--muted);margin-top:4px}
 .mast-small .mast-name .ko{font-size:28px}
 .mast-nav{display:flex;align-items:center;gap:14px;font-size:14px}
@@ -96,4 +96,4 @@ a{color:inherit}
 .sec-cover blockquote.eye{border-left-color:var(--c-cover)} .sec-ai blockquote.eye{border-left-color:var(--c-ai)} .sec-swe blockquote.eye{border-left-color:var(--c-swe)}
 .sec-storage blockquote.eye{border-left-color:var(--c-storage)} .sec-space blockquote.eye{border-left-color:var(--c-space)} .sec-docu blockquote.eye{border-left-color:var(--c-docu)}
 .sec-home blockquote.eye{border-left-color:var(--c-home)} .sec-f1 blockquote.eye{border-left-color:var(--c-f1)} .sec-game blockquote.eye{border-left-color:var(--c-game)}
-@media (max-width:480px){ .wrap{padding:0 18px 50px} .mast-name .ko{font-size:36px} .mast-small .mast-name .ko{font-size:24px} .mast-name .en{letter-spacing:4px} }
+@media (max-width:480px){ .wrap{padding:0 18px 50px} .mast-name .ko{font-size:31px} .mast-small .mast-name .ko{font-size:22px} .mast-name .en{letter-spacing:4px} }
