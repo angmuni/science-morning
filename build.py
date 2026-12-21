@@ -119,8 +119,17 @@ def parse_issue(path: Path) -> dict:
 
 # ---------------------------------------------------------------- style check
 
-SENT_SPLIT = re.compile(r"(?<=[.?!])\s+|(?<=다\.)|\n")
 EMOJI_RE = re.compile("[\U0001F300-\U0001FAFF\u2600-\u27BF]")
+# 쓰지 않는 상투어 (한 번만 나와도 알림)
+CLICHES = ["흥미로운 건", "흥미롭게도", "흥미로운 점", "눈에 띄는 건", "눈에 띄는 점", "주목할 만", "주목할 점",
+           "핵심은", "결국", "상징적", "시사하는 바", "시사점", "새 장을", "게임 체인저", "역대급", "의 문법이다",
+           "이 지면", "오늘 호의"]
+# 한 기사에 한 번까지
+LIMITED = ["셈이다", "라는 뜻이다", "라는 이야기다", "대목"]
+# 틀에 찍은 끝맺음
+ENDING_RE = re.compile(r"(지켜볼|궁금해|관심사|질문이 될|주목된다|기대된다|귀추|것 같다\.)\s*$")
+# 틀에 찍은 도입 ("OO 하나가 있다.")
+OPENING_RE = re.compile(r"^[^.?!]{2,60}(이|가) 있다\.")
 
 
 def strip_md(s: str) -> str:
@@ -129,26 +138,86 @@ def strip_md(s: str) -> str:
     return s
 
 
-def check_text(name: str, text: str) -> list[str]:
-    problems = []
-    _, body = parse_front_matter(text)
-    for ln, line in enumerate(body.splitlines(), 1):
-        s = line.strip()
-        if not s or s.startswith(":::") or s.startswith("#") or s.startswith("- [") or s.startswith("<!--"):
+def body_paragraphs(md_text: str) -> list[str]:
+    body = re.split(r"^###\s*출처\s*$", md_text, flags=re.M)[0]
+    paras, cur = [], []
+    for line in body.splitlines():
+        if not line.strip():
+            if cur:
+                paras.append(cur); cur = []
             continue
-        plain = strip_md(s.lstrip("> ").strip())
-        if "**" in s.replace("**엔지니어의 눈**", ""):
-            problems.append(f"{name}:{ln}: 본문 굵은 글씨")
-        if plain.count("·") >= 2:
-            problems.append(f"{name}:{ln}: 가운뎃점 나열 의심")
-        if EMOJI_RE.search(plain):
-            problems.append(f"{name}:{ln}: 이모지")
-        for sent in re.split(r"(?<=[.?!])\s+", plain):
-            sent = sent.strip()
-            if len(sent) > 90:
-                problems.append(f"{name}:{ln}: 긴 문장 {len(sent)}자: {sent[:40]}…")
-            if sent and sent[-1] not in ".?!\"'”’)" and len(sent) > 15 and not s.startswith("|"):
-                problems.append(f"{name}:{ln}: 문장 끝맺음 확인: …{sent[-20:]}")
+        cur.append(line)
+    if cur:
+        paras.append(cur)
+    return paras
+
+
+def check_text(name: str, text: str) -> list[str]:
+    """문체 점검. '문제'는 꼭 고칠 것, '확인'은 사람이 읽고 판단할 것."""
+    problems: list[str] = []
+    _, body = parse_front_matter(text)
+    blocks = [(dict(ATTR_RE.findall(m.group(2))), m.group(3)) for m in BLOCK_RE.finditer(body)]
+    if not blocks:  # 초고 파일 등 블록 형식이 아니면 통째로 한 기사로 본다
+        blocks = [({}, body)]
+    eye_count, openings = 0, []
+    for attrs, inner in blocks:
+        if attrs.get("section") == "짧게 읽는 소식":
+            continue
+        lines = inner.strip().splitlines()
+        title = next((l[2:].strip() for l in lines if l.startswith("# ")), "(제목 없음)")
+        tag = f"{name} 「{title[:18]}」"
+        content = "\n".join(l for l in lines if not l.startswith("# "))
+        paras = body_paragraphs(content)
+        plain_paras = []
+        oneline = 0
+        for para in paras:
+            first = para[0].strip()
+            if first.startswith("#") or first.startswith("- [") or first.startswith("<!--") or first.startswith(":::"):
+                continue
+            raw = " ".join(l.strip() for l in para)
+            if raw.startswith(">") and "엔지니어의 눈" in raw:
+                eye_count += 1
+            if raw.startswith(">") and "엔지니어의 눈" not in raw:
+                continue  # 부제
+            plain = strip_md(raw.lstrip("> ").replace("**엔지니어의 눈**", "").strip())
+            plain_paras.append(plain)
+            if "**" in raw.replace("**엔지니어의 눈**", ""):
+                problems.append(f"문제 {tag}: 본문 굵은 글씨")
+            if plain.count("·") >= 2:
+                problems.append(f"문제 {tag}: 가운뎃점 나열")
+            if "—" in plain:
+                problems.append(f"문제 {tag}: 줄표(—) 사용: …{plain[max(0, plain.index('—')-15):plain.index('—')+10]}…")
+            if EMOJI_RE.search(plain):
+                problems.append(f"문제 {tag}: 이모지")
+            if len(para) >= 3 and all(len(l.strip()) < 120 for l in para) and not first.startswith("-"):
+                oneline += 1
+            for sent in re.split(r"(?<=[.?!])\s+", plain):
+                sent = sent.strip()
+                if len(sent) > 200:
+                    problems.append(f"확인 {tag}: 아주 긴 문장 {len(sent)}자: {sent[:30]}…")
+                if sent and sent[-1] not in ".?!\"'”’)" and len(sent) > 15:
+                    problems.append(f"문제 {tag}: 명사형 끝맺음 의심: …{sent[-20:]}")
+        if oneline:
+            problems.append(f"확인 {tag}: 한 문장씩 줄을 끊어 쓴 문단 {oneline}개 (문단은 한 줄로, 짧은 문장만 잇지 않기)")
+        joined = " ".join(plain_paras)
+        for w in CLICHES:
+            if w in joined:
+                problems.append(f"문제 {tag}: 상투어 '{w}'")
+        for w in LIMITED:
+            n = joined.count(w)
+            if n > 1:
+                problems.append(f"확인 {tag}: '{w}' {n}번 (한 기사에 한 번까지)")
+        if plain_paras:
+            last = plain_paras[-1]
+            last_sent = re.split(r"(?<=[.?!])\s+", last.strip())[-1]
+            if ENDING_RE.search(last_sent):
+                problems.append(f"확인 {tag}: 틀에 찍은 끝맺음: …{last_sent[-30:]}")
+            if OPENING_RE.match(plain_paras[0]):
+                openings.append(title)
+    if len(openings) > 1:
+        problems.append(f"확인 {name}: 'OO가 있다.'로 여는 기사가 {len(openings)}편: {', '.join(t[:12] for t in openings)}")
+    if eye_count > 5:
+        problems.append(f"확인 {name}: 엔지니어의 눈 {eye_count}개 (한 호에 3~5개)")
     return problems
 
 
@@ -342,8 +411,11 @@ def main(argv: list[str]) -> None:
             total += len(probs)
             for p in probs:
                 print(p)
-        print(f"점검 끝: 문제 {total}건")
-        sys.exit(1 if total else 0)
+        must = 0
+        for t in targets:
+            must += sum(1 for p in check_text(t.name, t.read_text(encoding="utf-8")) if p.startswith("문제"))
+        print(f"점검 끝: 꼭 고칠 것 {must}건, 읽고 판단할 것 {total - must}건")
+        sys.exit(1 if must else 0)
     build()
 
 
