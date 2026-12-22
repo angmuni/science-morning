@@ -97,3 +97,5 @@ a{color:inherit}
 .sec-storage blockquote.eye{border-left-color:var(--c-storage)} .sec-space blockquote.eye{border-left-color:var(--c-space)} .sec-docu blockquote.eye{border-left-color:var(--c-docu)}
 .sec-home blockquote.eye{border-left-color:var(--c-home)} .sec-f1 blockquote.eye{border-left-color:var(--c-f1)} .sec-game blockquote.eye{border-left-color:var(--c-game)}
 @media (max-width:480px){ .wrap{padding:0 18px 50px} .mast-name .ko{font-size:31px} .mast-small .mast-name .ko{font-size:22px} .mast-name .en{letter-spacing:4px} }
+.art-body hr{border:0;margin:2.2em 0;text-align:center;height:auto}
+.art-body hr::after{content:"✦";color:var(--muted);font-size:14px;letter-spacing:12px}

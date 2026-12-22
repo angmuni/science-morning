@@ -207,6 +207,12 @@ def check_text(name: str, text: str) -> list[str]:
             n = joined.count(w)
             if n > 1:
                 problems.append(f"확인 {tag}: '{w}' {n}번 (한 기사에 한 번까지)")
+        attrib = len(re.findall(r"(밝혔다|전했다|따르면|설명했다|보도했다|덧붙였다|적었다)", joined))
+        if attrib > 5:
+            problems.append(f"확인 {tag}: 출처 표시 {attrib}번 (신문 기사체 의심, 꼭 필요한 곳에만)")
+        subheads = len(re.findall(r"^## ", content, flags=re.M))
+        if subheads > 1:
+            problems.append(f"확인 {tag}: 소제목 {subheads}개 (구분선 --- 으로 바꾸기)")
         if plain_paras:
             last = plain_paras[-1]
             last_sent = re.split(r"(?<=[.?!])\s+", last.strip())[-1]
