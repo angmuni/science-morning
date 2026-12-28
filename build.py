@@ -68,6 +68,24 @@ def parse_front_matter(text: str) -> tuple[dict, str]:
     return meta, text
 
 
+def illustration_meta(meta: dict, prefix: str = "") -> dict | None:
+    """Optional local editorial art. Validate paths, text and dimensions at build time."""
+    src = meta.get(prefix + "image", "")
+    if not src:
+        return None
+    if not re.fullmatch(r"illustrations/\d{4}-\d{2}-\d{2}/[a-z0-9-]+\.webp", src):
+        raise ValueError(f"Invalid illustration path: {src}")
+    if not (ASSETS_SRC / src).is_file():
+        raise ValueError(f"Illustration missing: {src}")
+    alt = meta.get(prefix + "image_alt", "").strip()
+    caption = meta.get(prefix + "image_caption", "").strip()
+    width = int(meta.get(prefix + "image_width", "0"))
+    height = int(meta.get(prefix + "image_height", "0"))
+    if not alt or not caption.startswith("AI 생성 삽화") or not (0 < width <= 4096 and 0 < height <= 4096):
+        raise ValueError(f"Incomplete illustration metadata: {src}")
+    return {"src": src, "alt": alt, "caption": caption, "width": width, "height": height}
+
+
 def parse_issue(path: Path) -> dict:
     raw = path.read_text(encoding="utf-8")
     meta, body = parse_front_matter(raw)
@@ -97,7 +115,8 @@ def parse_issue(path: Path) -> dict:
         dek = " ".join(dek_lines)
         content = "\n".join(lines[j:]).strip()
         section = attrs.get("section", "")
-        articles.append({"section": section, "title": title, "dek": dek, "md": content})
+        articles.append({"section": section, "title": title, "dek": dek, "md": content,
+                         "image": illustration_meta(attrs)})
     articles.sort(key=lambda a: SECTION_ORDER.get(a["section"], 99))
     for n, a in enumerate(articles, 1):
         a["id"] = f"a{n:02d}"
@@ -112,6 +131,7 @@ def parse_issue(path: Path) -> dict:
         "issue": meta.get("issue", ""),
         "cover": meta.get("cover", ""),
         "cover_dek": meta.get("cover_dek", ""),
+        "cover_image": illustration_meta(meta, "cover_"),
         "editor_md": editor_md,
         "articles": articles,
     }
@@ -254,6 +274,18 @@ def esc(s: str) -> str:
     return html.escape(s, quote=True)
 
 
+def illustration_html(art: dict | None, rel: str, *, cover: bool = False) -> str:
+    if not art:
+        return ""
+    loading = 'fetchpriority="high"' if cover else 'loading="lazy" decoding="async"'
+    return (
+        f'<figure class="illustration{" illustration-cover" if cover else ""}">'
+        f'<img src="{rel}assets/{esc(art["src"])}" alt="{esc(art["alt"])}" '
+        f'width="{art["width"]}" height="{art["height"]}" {loading}>'
+        f'<figcaption>{esc(art["caption"])}</figcaption></figure>'
+    )
+
+
 def page(title: str, body: str, rel: str, desc: str = "") -> str:
     return f"""<!DOCTYPE html>
 <html lang="ko">
@@ -310,7 +342,7 @@ def render_issue(iss: dict, prev_i: dict | None, next_i: dict | None) -> str:
   <p class="cover-date">{no}{kdate(iss['date'])}</p>
   <p class="cover-kicker">커버 스토리</p>
   <h1 class="cover-title"><a href="#a01">{esc(iss['cover'])}</a></h1>
-  <p class="cover-dek">{esc(iss['cover_dek'])}</p>
+  <p class="cover-dek">{esc(iss['cover_dek'])}</p>{illustration_html(iss["cover_image"], rel, cover=True)}
 </section>"""
     )
     if iss["editor_md"]:
@@ -322,7 +354,7 @@ def render_issue(iss: dict, prev_i: dict | None, next_i: dict | None) -> str:
   <p class="art-sec">{esc(a['section'])}<span>{a['minutes']}분</span></p>
   <h2 class="art-title">{esc(a['title'])}</h2>
   {f'<p class="art-dek">{esc(a["dek"])}</p>' if a['dek'] else ''}
-  <div class="art-body">{md(a['md'])}</div>
+  {illustration_html(a["image"], rel)}<div class="art-body">{md(a['md'])}</div>
   <a class="to-toc" href="#top">차례로</a>
 </article>"""
         )
@@ -352,7 +384,7 @@ def render_index(issues: list[dict]) -> str:
   <p class="cover-date">{no}{kdate(latest['date'])}</p>
   <p class="cover-kicker">오늘의 커버 스토리</p>
   <h1 class="cover-title"><a href="{link}#a01">{esc(latest['cover'])}</a></h1>
-  <p class="cover-dek">{esc(latest['cover_dek'])}</p>
+  <p class="cover-dek">{esc(latest['cover_dek'])}</p>{illustration_html(latest["cover_image"], rel, cover=True)}
   <a class="read-btn" href="{link}">이번 호 읽기</a>
 </section>"""
     )
