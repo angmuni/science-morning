@@ -99,3 +99,10 @@ a{color:inherit}
 @media (max-width:480px){ .wrap{padding:0 18px 50px} .mast-name .ko{font-size:31px} .mast-small .mast-name .ko{font-size:22px} .mast-name .en{letter-spacing:4px} }
 .art-body hr{border:0;margin:2.2em 0;text-align:center;height:auto}
 .art-body hr::after{content:"✦";color:var(--muted);font-size:14px;letter-spacing:12px}
+
+/* Optional magazine illustrations: local WebP, accessible captions, responsive column. */
+.illustration{margin:1.2rem 0 1.6rem;max-width:100%;min-width:0}
+.illustration img{display:block;width:100%;max-width:100%;height:auto;border-radius:8px}
+.illustration figcaption{font-family:var(--sans, sans-serif);font-size:.76rem;line-height:1.45;color:var(--muted,#737373);margin-top:.5rem;overflow-wrap:anywhere}
+.illustration-cover{margin:1.25rem 0 .75rem;text-align:left}
+@media(max-width:480px){.illustration{margin:1rem 0 1.35rem}.illustration img{border-radius:5px}}
