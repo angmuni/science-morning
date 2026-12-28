@@ -330,7 +330,14 @@ def toc_html(iss: dict, link_prefix: str = "") -> str:
             f'<span class="toc-m">{a["minutes"]}분</span></a></li>'
         )
     total = sum(a["minutes"] for a in iss["articles"])
-    return f'<section class="toc"><h2>이번 호 차례 <small>기사 {len(iss["articles"])}편 · 약 {total}분</small></h2><ol>{"".join(rows)}</ol></section>'
+    if iss["date"] >= dt.date(2026, 12, 29):
+        article_count = sum(a["section"] != "짧게 읽는 소식" for a in iss["articles"])
+        brief_count = sum(len(re.findall(r"^### (?!출처\s*$).+", a["md"], flags=re.M))
+                          for a in iss["articles"] if a["section"] == "짧게 읽는 소식")
+        count_label = f"기사 {article_count}편 · 단신 {brief_count}건"
+    else:
+        count_label = f"기사 {len(iss['articles'])}편"
+    return f'<section class="toc"><h2>이번 호 차례 <small>{count_label} · 약 {total}분</small></h2><ol>{"".join(rows)}</ol></section>'
 
 
 def render_issue(iss: dict, prev_i: dict | None, next_i: dict | None) -> str:
