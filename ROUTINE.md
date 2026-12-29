@@ -32,7 +32,7 @@
 6. `drafts/DATE/editor.md` 에 여는 글(400~600자)을 쓴다.
 7. 묶기: `python3 tools/assemble.py DATE 호수 "표지 제목" "표지 한 줄" drafts/DATE/editor.md`
 8. 점검: `python3 build.py --check` 가 "꼭 고칠 것 0건, 읽고 판단할 것 0건"이 될 때까지 고친다. 각 기사에서 출처 링크를 최소 하나 다시 열어 확인한다. 그다음 `python3 build.py` (모든 호와 지난 호 목록이 다시 만들어진다).
-9. `issues/`, `docs/`와 새 삽화 원본(`site/illustrations/`), 첫 적용에 필요한 편집·빌드 변경을 커밋해 작업 브랜치에 push 한다. 커밋 작성자는 `angmuni <angmuni@users.noreply.github.com>`.
+9. `issues/`, `docs/`와 새 사진·도표·삽화 파일(`site/illustrations/`), 첫 적용에 필요한 편집·빌드 변경을 커밋해 작업 브랜치에 push 한다. 그림의 실제 크기, 대체텍스트, 캡션, 권리 근거/출처, 최종 압축 파일의 정확성과 모바일 표시를 검사한다. 커밋 작성자는 `angmuni <angmuni@users.noreply.github.com>`.
 10. PR:
     - 새 브랜치였으면 `gh api -X POST repos/angmuni/science-morning/pulls -f title="사이언스 모닝 DATE · 표지 제목" -f head="issue/DATE" -f base=main -f body="..."`.
     - 열린 PR에 더했으면 `gh api -X PATCH repos/angmuni/science-morning/pulls/번호 -f title="사이언스 모닝 첫날~DATE (N개 호) · 오늘 표지 제목" -f body="..."` 로 제목과 본문을 고친다.
@@ -49,5 +49,5 @@
 ## 하지 않는 것
 
 - `main` 에 직접 push 하거나 PR을 병합하지 않는다. PR을 닫지 않는다.
-- 5호부터 편집 지침에 따른 자체 생성 삽화는 예외로 허용한다. 외부 이미지, 다른 AI가 만든 뉴스 요약, 확인하지 못한 수치를 넣지 않는다.
+- 6호부터 편집 지침에 따라 재사용과 필요한 변경이 허용된 실제 사진·원본 도표를 우선하고, 자체 설명 도표와 AI 생성 삽화를 보완한다. 개별 이미지 사용권을 확인할 수 없는 외부 이미지, 다른 AI가 만든 뉴스 요약, 확인하지 못한 수치를 넣지 않는다.
 - 독자 개인 정보(이름, 회사, 연차)를 저장소에 쓰지 않는다. 저장소는 공개다.

@@ -18,6 +18,7 @@ import math
 import re
 import shutil
 import sys
+from urllib.parse import urlsplit
 from pathlib import Path
 
 import markdown
@@ -68,22 +69,70 @@ def parse_front_matter(text: str) -> tuple[dict, str]:
     return meta, text
 
 
-def illustration_meta(meta: dict, prefix: str = "") -> dict | None:
-    """Optional local editorial art. Validate paths, text and dimensions at build time."""
-    src = meta.get(prefix + "image", "")
+def webp_dimensions(path: Path) -> tuple[int, int]:
+    """Validate actual WebP headers without adding a build dependency."""
+    data = path.read_bytes()
+    if data[:4] != b"RIFF" or data[8:12] != b"WEBP":
+        raise ValueError(f"Not a WebP: {path}")
+    kind, buf = data[12:16], data[20:]
+    if kind == b"VP8X" and len(buf) >= 10:
+        return (1 + int.from_bytes(buf[4:7], "little"), 1 + int.from_bytes(buf[7:10], "little"))
+    if kind == b"VP8 " and len(buf) >= 10 and buf[3:6] == b"\x9d\x01\x2a":
+        return (int.from_bytes(buf[6:8], "little") & 0x3fff,
+                int.from_bytes(buf[8:10], "little") & 0x3fff)
+    if kind == b"VP8L" and len(buf) >= 5 and buf[0] == 0x2f:
+        bits = int.from_bytes(buf[1:5], "little")
+        return (1 + (bits & 0x3fff), 1 + ((bits >> 14) & 0x3fff))
+    raise ValueError(f"Unsupported WebP header: {path}")
+
+
+def https_url(s: str) -> bool:
+    u = urlsplit(s)
+    return u.scheme == "https" and bool(u.hostname) and not u.username and not u.password and not any(c.isspace() for c in s)
+
+
+def illustration_meta(meta: dict, prefix: str = "", stem: str = "image") -> dict | None:
+    """Optional local figure; legacy AI-only issue 5 stays unchanged."""
+    name = prefix + stem
+    src = meta.get(name, "")
     if not src:
+        if any(k.startswith(name + "_") for k in meta):
+            raise ValueError(f"Figure metadata without file: {name}")
         return None
     if not re.fullmatch(r"illustrations/\d{4}-\d{2}-\d{2}/[a-z0-9-]+\.webp", src):
         raise ValueError(f"Invalid illustration path: {src}")
-    if not (ASSETS_SRC / src).is_file():
+    path = ASSETS_SRC / src
+    if not path.is_file():
         raise ValueError(f"Illustration missing: {src}")
-    alt = meta.get(prefix + "image_alt", "").strip()
-    caption = meta.get(prefix + "image_caption", "").strip()
-    width = int(meta.get(prefix + "image_width", "0"))
-    height = int(meta.get(prefix + "image_height", "0"))
-    if not alt or not caption.startswith("AI 생성 삽화") or not (0 < width <= 4096 and 0 < height <= 4096):
-        raise ValueError(f"Incomplete illustration metadata: {src}")
-    return {"src": src, "alt": alt, "caption": caption, "width": width, "height": height}
+    alt = meta.get(name + "_alt", "").strip()
+    caption = meta.get(name + "_caption", "").strip()
+    width = int(meta.get(name + "_width", "0"))
+    height = int(meta.get(name + "_height", "0"))
+    if not alt or not caption or not (0 < width <= 4096 and 0 < height <= 4096) or webp_dimensions(path) != (width, height):
+        raise ValueError(f"Incomplete or incorrect illustration metadata: {src}")
+    art = {"src": src, "alt": alt, "caption": caption, "width": width, "height": height}
+    kind = meta.get(name + "_kind", "").strip()
+    if not kind:
+        if not caption.startswith("AI 생성 삽화"):
+            raise ValueError(f"Legacy illustration requires AI caption: {src}")
+        return art
+    if kind not in {"photo", "source-figure", "diagram", "ai"}:
+        raise ValueError(f"Invalid figure kind: {src}")
+    for field in ("credit", "source", "license", "license_url", "changes"):
+        art[field] = meta.get(name + "_" + field, "").strip()
+    art["kind"] = kind
+    if kind == "ai":
+        if not caption.startswith("AI 생성 삽화"):
+            raise ValueError(f"AI figure requires explicit caption: {src}")
+    elif kind == "diagram":
+        if not art["credit"] or not https_url(art["source"]) or not art["license"] or not art["changes"]:
+            raise ValueError(f"Own diagram requires basis and credit: {src}")
+        if art["license_url"] and not https_url(art["license_url"]):
+            raise ValueError(f"Invalid diagram license URL: {src}")
+    else:
+        if not art["credit"] or not https_url(art["source"]) or not art["license"] or not https_url(art["license_url"]) or not art["changes"]:
+            raise ValueError(f"Source figure requires credit, source, license and changes: {src}")
+    return art
 
 
 def parse_issue(path: Path) -> dict:
@@ -116,7 +165,7 @@ def parse_issue(path: Path) -> dict:
         content = "\n".join(lines[j:]).strip()
         section = attrs.get("section", "")
         articles.append({"section": section, "title": title, "dek": dek, "md": content,
-                         "image": illustration_meta(attrs)})
+                         "image": illustration_meta(attrs), "image2": illustration_meta(attrs, stem="image2")})
     articles.sort(key=lambda a: SECTION_ORDER.get(a["section"], 99))
     for n, a in enumerate(articles, 1):
         a["id"] = f"a{n:02d}"
@@ -278,12 +327,38 @@ def illustration_html(art: dict | None, rel: str, *, cover: bool = False) -> str
     if not art:
         return ""
     loading = 'fetchpriority="high"' if cover else 'loading="lazy" decoding="async"'
+    provenance = ""
+    if art.get("kind"):
+        kind_label = {"photo": "실제 사진", "source-figure": "원본 도표", "diagram": "설명 도표", "ai": "AI 생성 삽화"}[art["kind"]]
+        credit = esc(art["credit"])
+        source = f'<a href="{esc(art["source"])}" target="_blank" rel="noopener">원문</a>' if https_url(art["source"]) else ""
+        license_text = esc(art["license"])
+        if https_url(art["license_url"]):
+            license_text = f'<a href="{esc(art["license_url"])}" target="_blank" rel="noopener">{license_text}</a>'
+        provenance = '<span class="figure-provenance">' + " · ".join(x for x in [kind_label, credit, source, license_text, esc(art["changes"])] if x) + '</span>'
     return (
         f'<figure class="illustration{" illustration-cover" if cover else ""}">'
         f'<img src="{rel}assets/{esc(art["src"])}" alt="{esc(art["alt"])}" '
         f'width="{art["width"]}" height="{art["height"]}" {loading}>'
-        f'<figcaption>{esc(art["caption"])}</figcaption></figure>'
+        f'<figcaption>{esc(art["caption"])}{provenance}</figcaption></figure>'
     )
+
+
+def article_body(a: dict, rel: str) -> str:
+    """Place a second figure at the first section break, or near mid-article."""
+    content = a["md"]
+    if not a.get("image2"):
+        return md(content)
+    body, sep, sources = content.partition("\n### 출처")
+    divider = "\n\n---\n\n"
+    if divider in body:
+        left, right = body.split(divider, 1)
+        left += "\n\n---"
+    else:
+        paragraphs = body.split("\n\n")
+        cut = max(1, len(paragraphs) // 2)
+        left, right = "\n\n".join(paragraphs[:cut]), "\n\n".join(paragraphs[cut:])
+    return md(left) + illustration_html(a["image2"], rel) + md(right + (sep + sources if sep else ""))
 
 
 def page(title: str, body: str, rel: str, desc: str = "") -> str:
@@ -361,7 +436,7 @@ def render_issue(iss: dict, prev_i: dict | None, next_i: dict | None) -> str:
   <p class="art-sec">{esc(a['section'])}<span>{a['minutes']}분</span></p>
   <h2 class="art-title">{esc(a['title'])}</h2>
   {f'<p class="art-dek">{esc(a["dek"])}</p>' if a['dek'] else ''}
-  {illustration_html(a["image"], rel)}<div class="art-body">{md(a['md'])}</div>
+  {illustration_html(a["image"], rel)}<div class="art-body">{article_body(a, rel)}</div>
   <a class="to-toc" href="#top">차례로</a>
 </article>"""
         )

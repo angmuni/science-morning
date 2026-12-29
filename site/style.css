@@ -106,3 +106,7 @@ a{color:inherit}
 .illustration figcaption{font-family:var(--sans, sans-serif);font-size:.76rem;line-height:1.45;color:var(--muted,#737373);margin-top:.5rem;overflow-wrap:anywhere}
 .illustration-cover{margin:1.25rem 0 .75rem;text-align:left}
 @media(max-width:480px){.illustration{margin:1rem 0 1.35rem}.illustration img{border-radius:5px}}
+
+/* Source attribution stays with each image, including on narrow screens. */
+.figure-provenance{display:block;margin-top:.35rem;font-size:.74rem;line-height:1.55;overflow-wrap:anywhere}
+.figure-provenance a{color:inherit;text-decoration:underline;text-underline-offset:2px}
